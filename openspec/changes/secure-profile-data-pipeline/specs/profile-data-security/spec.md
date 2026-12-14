@@ -2,51 +2,72 @@
 
 ## ADDED Requirements
 
-### Requirement: 収集範囲と権限
-システム SHALL 個人所有の許可済み非公開リポジトリのみを読み取り、公開CIへ非公開読取資格情報を渡さない。
+### Requirement: SEC-01 収集範囲と完全性
+システム SHALL 個人所有・明示許可IDのみを読み取り、全対象の所有者・visibility・権限・ページング・取得完全性を検証する。
 
-#### Scenario: 収集範囲と権限の検証
-- **WHEN** 未許可・組織所有・fork・権限不明のrepoが候補に含まれる
-- **THEN** 読み取り対象から除外し、許可済み対象の完全性を確認できない場合は公開を拒否する
+#### Scenario: SEC-01 収集範囲と完全性の検証
+- **WHEN** 未許可、業務、組織、共同開発、fork、archivedまたは欠損が存在する
+- **THEN** 対象外を取得せず、許可対象の欠損時は公開しない
 
-### Requirement: 認証と完全性
-システム SHALL 401、403、404、429、部分取得、空データを区別し、不完全な収集結果を成功として扱わない。
+### Requirement: SEC-02 認証とAPI境界
+システム SHALL 認証方式別のAPI、固定HTTPS host、正常空と欠損、取得中変更、timeout・retry上限を検証する。
 
-#### Scenario: 認証と完全性の検証
-- **WHEN** 許可済み対象のAPIが401または途中で失敗する
-- **THEN** 秘密側の固定エラーコードのみを記録し、公開済み成功週を更新しない
+#### Scenario: SEC-02 認証とAPI境界の検証
+- **WHEN** 401/403/404/429、不正redirect、途中欠損、head変更が発生する
+- **THEN** 規定の再試行または停止とし部分集計を公開しない
 
-### Requirement: 匿名化と公開契約
-システム SHALL 固定辞書、最小母集団、少数抑制、5%単位の正規化、差分審査を適用した厳格な公開snapshotだけを転送する。
+### Requirement: SEC-03 隔離と最小権限
+システム SHALL Collector/Gateway、Publisher、Public Rendererの資格情報・実行環境を分離し、相互アクセスと生データ転送を禁止する。
 
-#### Scenario: 匿名化と公開契約の検証
-- **WHEN** 未知キー、自由文、少数カテゴリ、合計不正、非公開識別子が候補に含まれる
-- **THEN** 検証に失敗した候補を拒否し、公開処理を実行しない
+#### Scenario: SEC-03 隔離と最小権限の検証
+- **WHEN** Publisherがprivate APIへ、Collectorがpublic書込へアクセスする
+- **THEN** 権限を拒否し、隔離不能なら手動承認またはNO-GOとする
 
-### Requirement: 移行と資格情報撤去
-システム SHALL 旧公開Collectorを停止し、旧資格情報の失効と公開側からの削除の証跡を確認するまで新しい非公開集計の公開を許可しない。
+### Requirement: SEC-04 公開前のバイト同一性
+システム SHALL 秘密側で厳格検査・署名したenvelopeの正確なバイト列のみを転送する。公開Git/PR/Artifactへの書込前に検査を完了する。
 
-#### Scenario: 移行と資格情報撤去の検証
-- **WHEN** 新経路の検証前またはrollback時
-- **THEN** 旧収集経路を起動せず、非公開表示を停止または検証済み公開版のみ保持する
+#### Scenario: SEC-04 公開前のバイト同一性の検証
+- **WHEN** 機密canaryまたは検査後に改変された候補がある
+- **THEN** 公開前に拒否し原文をログに出さない
 
-### Requirement: 鮮度と撤回
-システム SHALL 公開週を表示し、14日超はstale、28日超は非表示とし、所有者の撤回を優先する。
+### Requirement: SEC-05 寄与制限と推測リスク
+システム SHALL 最低N=5、支持repo数3、言語生比率5%、全体最大repo寄与25%、カテゴリ最大寄与50%、5%単位丸め、LOOと公開履歴差分審査を適用する。Othersも検査する。
 
-#### Scenario: 鮮度と撤回の検証
-- **WHEN** API障害が継続する、または公開撤回が指定される
-- **THEN** 成功週を偽装せず、期限または撤回に応じて非公開集計表示を抑止する
+#### Scenario: SEC-05 寄与制限と推測リスクの検証
+- **WHEN** 巨大repoが80%を占める、Othersが少数由来、LOOで表示集合または丸め値が5ポイント超変化する
+- **THEN** 安全でない指標を抑制し再審査、不能なら非公開
 
-### Requirement: 漏洩検査とログ
-システム SHALL 非公開コード、識別子、秘密、正確な量、内部ログを公開Git、Pages、Artifact、キャッシュに出力しない。
+### Requirement: SEC-06 署名付き公開契約
+システム SHALL 固定schema、canonical JSON、SHA-256 digest、Ed25519署名、承認済みepoch、単調sequence、高水位、撤回tombstoneを検証する。
 
-#### Scenario: 漏洩検査とログの検証
-- **WHEN** 合成canaryがJSON、SVGの非表示要素、エンコード、ビルド出力に注入される
-- **THEN** 公開前検査で拒否し、公開ログにcanary原文を出力しない
+#### Scenario: SEC-06 署名付き公開契約の検証
+- **WHEN** 古いepoch/sequence、同sequence異digest、署名不正、撤回後の再送または状態欠損が発生する
+- **THEN** 拒否し、同sequence同digestのみno-op、欠損時はprivate表示を停止する
 
-### Requirement: 安全なCI
-システム SHALL 信頼済みref、最小権限、SHA固定Action、秘密なしPR検証、単一writerを使用する。
+### Requirement: SEC-07 鮮度と撤回
+システム SHALL UTC collectionWeekから14日以上でstale、28日以上で次回正常処理時に現行private由来表示を除去する。CI停止中の静的消去は保証しない。撤回・期限・鍵失効をrollbackより優先する。
 
-#### Scenario: 安全なCIの検証
-- **WHEN** fork PRまたは同時更新が発生する
-- **THEN** 秘密付きjobを起動せず、競合時は新headを検証して再生成する
+#### Scenario: SEC-07 鮮度と撤回の検証
+- **WHEN** CIが長期停止する、withdraw後にrollbackする、または鍵失効が発生する
+- **THEN** 静的表示の限界を明示し手動撤回経路を用い、旧データを復活させない
+
+### Requirement: SEC-08 旧経路遮断
+システム SHALL 旧Workflow停止・実行取消、旧Token失効/公開Secrets削除、旧ref/PRからの復活防止を確認し、未再認証のprivate集計とprivate混入不明のグラフを現行表示から除去する。
+
+#### Scenario: SEC-08 旧経路遮断の検証
+- **WHEN** 旧PR #3、旧手動経路、秘密付き実行または未確認のグラフが残る
+- **THEN** private機能をNO-GOとし安全な公開のみの代替表示にする
+
+### Requirement: SEC-09 Writerと競合
+システム SHALL inbox/mainのwriter権限を分離し、最新状態の再照合とfast-forward CASを使用する。権限境界を実証できなければ手動承認またはNO-GOとする。
+
+#### Scenario: SEC-09 Writerと競合の検証
+- **WHEN** 並行更新、pending置換、main変更、withdrawが競合する
+- **THEN** 古い候補を破棄し撤回優先で収束する
+
+### Requirement: SEC-10 漏洩検査と運用
+システム SHALL 非公開コード・識別子・秘密・正確な量・内部ログを公開しない。固定SHA Action、秘密なしPR、公開前全候補検査、API予算・監視・復旧を検証する。
+
+#### Scenario: SEC-10 漏洩検査と運用の検証
+- **WHEN** JSON/SVG/ログ/Artifactにcanaryが混入、または予算を超過する
+- **THEN** 安全停止し、公開ログに原文を出力しない

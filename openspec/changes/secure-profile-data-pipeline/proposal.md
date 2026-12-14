@@ -1,19 +1,17 @@
 # secure-profile-data-pipeline
 
 ## Why
-既存の公開CIが非公開リポジトリへアクセスし、認証失敗時に集計が更新されない。分析と公開を分離し、私有データの非露出を最優先にする。
+公開CIの401と非公開アクセス資格情報、集計の差分推測リスクを是正する。
 
 ## What Changes
-- 401診断・鮮度、個人所有許可リスト、Private Collector分離、旧Token撤去、公開スキーマ、漏洩検査、Actions強化。
-- 優先度: P0
-- 依存関係: なし。非公開データを利用する後続Changeの本番公開をブロックする。
+- P0: 認証診断・鮮度、許可リスト、Private Collector隔離、旧Token撤去、署名付き公開envelope、寄与制限、撤回、漏洩検査、writer分離。
+- 後続のprivate由来公開をP0実運用GOまで禁止。公開fixtureでの開発は可。
 
 ## Capabilities
 ### New Capabilities
-- `profile-data-security`: 401診断・鮮度、個人所有許可リスト、Private Collector分離、旧Token撤去、公開スキーマ、漏洩検査、Actions強化。
+- `profile-data-security`: SEC-01〜10の公開制御・信頼境界。
 ### Modified Capabilities
-- なし（既存の規範仕様が存在しないため。実装の移行はdesignに記載）。
+- なし（既存規範specなし）。
 
 ## Impact
-- Lamy210/Lamy210のREADME、生成処理、CI、公開成果物に影響する。
-- 本Changeは提案であり、実装・管理者設定・本番公開の承認ではない。
+公開README、既存2 Workflow、旧PR #3、秘密側実行環境。管理者設定・実装・本番承認は別。
