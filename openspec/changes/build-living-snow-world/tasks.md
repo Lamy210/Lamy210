@@ -1,17 +1,14 @@
 # Tasks: build-living-snow-world
 
 ## 1. 実装・検証（P1）
-- [ ] 1.1 公開・非公開の分析指標を定義しfixtureで検証
-- [ ] 1.2 monorepo/Manifest辞書・parser・証拠重複除去を実装
-- [ ] 1.3 公開snapshot契約に適合する分析出力を接続
-- [ ] 1.4 WorldState、versioned seed、成長上限、bot除外、撤回を実装
-- [ ] 1.5 雪・オーロラ・建物・地区のSVG rendererと静止fallbackを実装
-- [ ] 1.6 README marker/pictureの互換性、画像サイズ・アクセシビリティを検証
-- [ ] 1.7 公開writerと既存2 Workflowの統合・競合/ループ対策を実装
-- [ ] 1.8 PR fixture CI、漏洩検査、決定論・冪等テスト
-- [ ] 1.9 P0 GO確認、実際のREADME反映と公開URLを確認
+- [ ] 1.1 WORLD-01 多角的言語分析: 巨大repo、正常空repo、欠損repoを含むfixtureを集計する → 定義通りの各指標を得て欠損時は公開しない（実装・受入試験・証跡）
+- [ ] 1.2 WORLD-02 技術採用と公開入力: 同一技術が複数manifest/Topicに現れる、公開説明に不正HTML/SVG/shell文字列がある、またはrepoが非公開化する → 採用数は1、原文/内部パス非公開、任意実行・外部通信なし、該当repoを派生物から除去（実装・受入試験・証跡）
+- [ ] 1.3 WORLD-03 決定論的生成: 同一入力を順序変更し2回生成または全再構築する → 同一状態・画像digestとなりprivate識別子を含まない（実装・受入試験・証跡）
+- [ ] 1.4 WORLD-04 成長と撤回: 公開イベント重複、bot、活動減少、repo非公開化またはprivate集計withdraw/期限切れが生じる → 重複/botで成長せず、照明のみ減衰し、撤回対象の派生状態を除去する（実装・受入試験・証跡）
+- [ ] 1.5 WORLD-05 READMEとアクセシビリティ: GitHub実表示、アニメ非対応、reduce-motion環境を検証する → 都市が読め、静止版を利用でき、秘密や外部通信を含まない（実装・受入試験・証跡）
+- [ ] 1.6 WORLD-06 CIと公開原子性: main/inbox更新、pending置換、withdraw、生成失敗、同一入力が発生する → 未検証候補を破棄し最新へ収束、同一内容はcommitせず、撤回はprivate-free fallbackまたは手動停止を優先する（実装・受入試験・証跡）
 
 ## 2. 完了ゲート
-- [ ] 2.1 OpenSpec strict validationと独立レビューを通過
-- [ ] 2.2 必須テスト・公開前検査を通過し、証跡を記録
-- [ ] 2.3 依存ChangeのGO・所有者承認を確認し、未解決ブロッカーを解消
+- [ ] 2.1 固定版OpenSpec CLI strictと独立レビュー
+- [ ] 2.2 全要件の必須テスト・公開前検査・実環境証跡
+- [ ] 2.3 依存GO・所有者承認・未解決ブロッカー解消

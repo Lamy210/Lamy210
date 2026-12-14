@@ -1,22 +1,28 @@
 # Design: evolve-snow-world-platform
 
 ## Context
-都市を継続的に訪れたくなる体験にし、他の開発者も再利用できる生成エンジンへ発展させる。
+都市をゲーム体験に発展させ、公開可能な生成エンジンをOSS化する。
 
 ## Goals / Non-Goals
-- Goal: 鉄道・歩行モード・ゲーム要素、SchneeProfile OSS化。
-- Non-goal: 未承認の非公開情報の公開、既存秘密付き経路への回帰、管理者承認の迂回。
-- 依存: P2 GO、OSS公開範囲・名称・ライセンスの所有者承認。
+- Goal: OSS-01 鉄道と歩行、OSS-02 ゲーム境界、OSS-03 クリーン配布、OSS-04 互換性とテーマ。
+- Non-goal: 未承認private情報の公開・管理者承認の迂回。
+- 依存: P2 GO、名称・ライセンス・配布範囲の所有者承認。
 
 ## Decisions
-鉄道は公開情報から生成した架空路線・時刻を使用し、非公開システム依存関係や実活動時刻に結び付けない。歩行モード、カメラ、衝突・リセット、モバイル操作、reduce-motion、軽量モード。ゲーム進捗は端末内任意保存、個人追跡や外部通信なし、活動XPは公開指標と上限だけ、性能や能力を示す客観指標として表示しない。SchneeProfileは公開snapshot・WorldState・SVG renderer・3D rendererのCLIとテーマ契約、固定バージョン/互換性/移行。Private Collectorの実運用設定、実allowlist、履歴、認証・内部データは抽出しない。公開fixtureと汎用schemaのみ。依存・asset・フォント・モデルのライセンスと帰属確認、名称・ライセンス・公開repo作成は所有者決裁、SBOMとリリース証跡。pluginは初期データ駆動テーマのみ、任意コード実行は別Change。
+### OSS-01 鉄道と歩行
+架空路線/時刻は公開データだけ、private依存・実活動時刻に対応させない。歩行/衝突/リセット/タッチ/軽量化/reduce-motion。
+
+### OSS-02 ゲーム境界
+XPは公開指標と上限のみ、客観的能力評価ではない。端末保存はopt-in、削除可、追跡なし。P0撤回/期限、P1公開成長、P2性能/履歴契約を継承。
+
+### OSS-03 クリーン配布
+SchneeProfileは公開schema/WorldState/renderer/CLI/データ駆動テーマのみ抽出。Private Collector実設定/allowlist/実履歴/生データ/署名鍵/Token禁止。既存repo全履歴コピー禁止。配布allowlist、package展開、全履歴、lockfile、SBOM、secret/canary、asset/font/modelライセンス/帰属検証。名称/ライセンス/配布先/範囲は所有者承認、release digestと独立レビュー。
+
+### OSS-04 互換性とテーマ
+CLIはoffline fixtureで再現、schema移行、未知schema拒否。明示許可public APIのみ通信。テーマはデータ駆動、任意コードpluginは別Change。
 
 ## Risks / Trade-offs
-- 公開済みGit/Pages情報は第三者に複製され得る。推測リスクをゼロとは主張しない。
-- 未検証の性能・費用・認証設定は仮説であり、実測・承認をGO条件とする。
-- 仕様の変更はレビューし、後続Changeの契約と照合する。
+未検証の性能・費用・権限は仮説。撤回・期限・visibility不明時の停止は旧版維持に優先。公開済み情報の完全回収を保証しない。
 
 ## Verification / Rollout
-- 合成fixtureによる単体・統合・漏洩テスト、独立レビュー、実行証跡を要求する。
-- 本番公開前に管理者設定、権限、生成物、公開URLを検証。失敗時は安全な既存版へ戻すか表示を停止する。
-- タスク完了だけではGOとしない。検証結果と所有者承認を記録する。
+要件IDとfixture/実CI証跡を紐付ける。仕様PRのready/merge前に固定版OpenSpec CLI strictと独立レビュー。依存GOと所有者承認が本番公開条件。

@@ -1,19 +1,17 @@
 # add-interactive-snow-world
 
 ## Why
-READMEの静的画像だけでは都市探索、技術分析、時間軸の体験が制限される。
+READMEを入口として公開都市を探索し、履歴とモバイル体験を提供する。
 
 ## What Changes
-- GitHub Pages、3D都市、モバイル最適化、公開履歴。
-- 優先度: P2
-- 依存関係: P1の公開MVPとP0の公開契約がGO。Pagesの有効化と公開設定は管理者承認。
+- P2: WEB-01 探索と公開情報、WEB-02 モバイルと代替表示、WEB-03 履歴と撤回、WEB-04 Pages権限と成果物同一性、WEB-05 部分公開・復旧、WEB-06 性能測定。
+- 依存: P1公開MVPとP0公開契約のGO、Pages有効化の所有者承認。
 
 ## Capabilities
 ### New Capabilities
-- `interactive-snow-world`: GitHub Pages、3D都市、モバイル最適化、公開履歴。
+- `interactive-snow-world`: WEB-01 探索と公開情報、WEB-02 モバイルと代替表示、WEB-03 履歴と撤回、WEB-04 Pages権限と成果物同一性、WEB-05 部分公開・復旧、WEB-06 性能測定。
 ### Modified Capabilities
-- なし（既存の規範仕様が存在しないため。実装の移行はdesignに記載）。
+- なし（既存規範specなし）。
 
 ## Impact
-- Lamy210/Lamy210のREADME、生成処理、CI、公開成果物に影響する。
-- 本Changeは提案であり、実装・管理者設定・本番公開の承認ではない。
+Lamy210/Lamy210の公開成果物、CI、関連設定。実装・管理者承認・本番GOと仕様合格は別。

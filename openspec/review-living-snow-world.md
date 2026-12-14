@@ -36,3 +36,6 @@
 - https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions
 - https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow
 - https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+
+## 再レビュー対応
+PR #14 review 6330167143 の17件は [対応表](review-remediation-14.md) で管理。仕様対策を反映したが実装・実CI・独立承認は未完了。旧README最終変更日は収集成功日時ではない。

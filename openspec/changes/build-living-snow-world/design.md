@@ -1,27 +1,34 @@
 # Design: build-living-snow-world
 
 ## Context
-既存のコード量集計だけでは技術活動の多面的な理解が難しく、現在の3Dグラフに独自性を加えたい。
+公開許可された技術・活動データから雪国を生成し、READMEに安全に反映する。
 
 ## Goals / Non-Goals
-- Goal: 言語割合・採用率・技術分析、都市生成、Animated SVG、CI自動反映。
-- Non-goal: 未承認の非公開情報の公開、既存秘密付き経路への回帰、管理者承認の迂回。
-- 依存: secure-profile-data-pipeline のP0実運用GOが非公開データ公開の前提。公開データと合成fixtureによる開発は並行可能。
+- Goal: WORLD-01 多角的言語分析、WORLD-02 技術採用と公開入力、WORLD-03 決定論的生成、WORLD-04 成長と撤回、WORLD-05 READMEとアクセシビリティ、WORLD-06 CIと公開原子性。
+- Non-goal: 未承認private情報の公開・管理者承認の迂回。
+- 依存: P0の実運用GOがprivate由来公開の前提。公開データ・合成fixtureによる開発は並行可。
 
 ## Decisions
-### 分析
-GitHub Languages APIのbyte合計を言語量比とする（工数/習熟度ではない）。採用率は対象repoのうち非ゼロ言語があるrepo割合、均等加重は非空repoごとの言語比率平均。母数・欠損・archive・fork・生成コードの扱いを内部記録。GitHub Linguist判定を尊重し、生成物除外精度を保証しない。技術はManifest構造化parse、モノレポは許可パス/深さ/サイズ上限、同一repo内重複排除、Topicsは弱い証拠。バージョン・パス・原文は秘密側のみ。初期公開はP0のv1だけ、採用率等は内部表示。公開追加は別のスキーマ変更・差分審査・所有者承認が必要。非公開repoの活動ログや変更コードを収集することは本Changeの範囲外。
-### 都市モデル
-公開repoの固定ID、公開専用seed、公開snapshot、generatorVersionから決定論的なWorldStateを作る。言語構成は地区の色・面積の粗い比率に限定し、非公開repoごとの建物・座標・道路を作らない。非公開の値やハッシュをseedにしない。公的なコミット、マージ、releaseのみ成長入力、bot/プロフィール自動更新を除外、重複排除・対数スケール・上限で暴走防止。恒久成長と直近活動の照明は分離。変更のない入力は同一出力。初期状態・履歴欠落・repoの非公開化/削除時の撤回を定義し、撤回は成長維持より優先。アニメーションは演出用の雪、オーロラ、照明、昼夜。READMEのテーマ別picture、静止画fallback、alt。SVGはscriptなし、外部取得なし、埋込自由文なし、軽量、reduce-motion考慮。既存3Dグラフは切替検証まで残す。README marker外を変更しない生成契約。
-### 公開CI
-PRはfixtureで生成・lint・テスト・scan。定期/手動で公開データ収集、snapshot検証、生成、scan、同一writerによる反映。GITHUB_TOKEN pushによる再起動に依存しない。秘密側からの転送は公開repo限定の認証主体で検証済みsnapshotのみ、公開側は認証された更新元とスキーマを確認。個別CIの競合を廃止する移行計画を作り、手動変更を保護。失敗時は最後の安全な版を保持（撤回・鮮度期限は優先）。同一内容はcommitしない。目標SVG各500KB以下、標準runner、追加常駐費用なし。
+### WORLD-01 多角的言語分析
+byte比=言語byte合計/全byte、採用率=非ゼロ使用repo/正常取得済み対象repo（正常空含む）、均等加重=非空repoの言語比率平均（未使用0）。分母0はN/A、欠損は0扱い不可、非負整数・安全加算・ID重複排除。GitHub報告byteは工数/能力ではない。private採用率/均等加重は秘密側のみ。公開はP0の粗粒度byte比と承認技術ID。追加指標は別schema/承認。
+
+### WORLD-02 技術採用と公開入力
+ManifestはP0の許可種別・深さ/サイズ上限、monorepo、構造化parser、Topic単独はprivate公開根拠にしない。公開metadataは原則非表示または固定長plain textとしてescape。URLは検証済みhttps://github.com正規repo URLのみ、任意HTML/SVG/Markdown/shell展開・外部asset禁止。取得時/公開直前にvisibility確認、不明をpublic扱いしない。
+
+### WORLD-03 決定論的生成
+WorldStateはworldVersion/generatorVersion/publicSeed/UTC日bucket/公開repo/event ledger/GrowthState/VisualState/accepted publication参照/digest。固定PRNG、stable sort、locale/UTC/数値精度、renderer version。差分と全再構築digest一致、欠損/schema変更は再構築。private比率は粗い地区色/面積のみ、個別施設・道路・座標・seedに対応させない。
+
+### WORLD-04 成長と撤回
+認証なしで閲覧可能なpublic repoの許可commit/merge/releaseのみ。event IDは種別＋公開repo ID＋公開commit SHA/PR/release ID、同一活動の二重評価防止ルールをfixture化。プロフィール自動更新/bot除外、判定不明は成長入力にしない。対数/上限付き成長の具体式を実装前固定。public-onlyを実証できないContributionは使用しない。既存GraphはP0 SEC-08に従い検査/置換。撤回・削除・不明・期限は恒久成長維持に優先し再計算。
+
+### WORLD-05 READMEとアクセシビリティ
+固定SVGテンプレートと要素/属性allowlist、script/foreignObject/外部参照/埋込データ禁止、コメント/metadata/不可視も検査。雪・オーロラ・照明、テーマ別picture、alt/テキスト代替。急速点滅禁止。静止既定＋任意アニメリンク。各SVG500KB以下目標（生byte）。README marker外保護、旧3D graphはP0で安全確認時のみ維持。
+
+### WORLD-06 CIと公開原子性
+P0 SEC-03/04/06/07/09を唯一の正とする。trusted mainからinboxをdataとして読む、毎日/手動reconciliation、GITHUB_TOKEN push暗黙発火に依存しない。PR fixture/read-only/秘密なし、botのみのpush loop禁止。main/inbox digestとhead再照合・CAS、制御と成果物は同一commit。旧2 Workflowを単一writerへ移行、手動編集保護。未検証成果物はpublic branch/PRへ置かない。P0 GO前private新規表示禁止、撤回/期限時は生成失敗でも安全fallback/手動除去。
 
 ## Risks / Trade-offs
-- 公開済みGit/Pages情報は第三者に複製され得る。推測リスクをゼロとは主張しない。
-- 未検証の性能・費用・認証設定は仮説であり、実測・承認をGO条件とする。
-- 仕様の変更はレビューし、後続Changeの契約と照合する。
+未検証の性能・費用・権限は仮説。撤回・期限・visibility不明時の停止は旧版維持に優先。公開済み情報の完全回収を保証しない。
 
 ## Verification / Rollout
-- 合成fixtureによる単体・統合・漏洩テスト、独立レビュー、実行証跡を要求する。
-- 本番公開前に管理者設定、権限、生成物、公開URLを検証。失敗時は安全な既存版へ戻すか表示を停止する。
-- タスク完了だけではGOとしない。検証結果と所有者承認を記録する。
+要件IDとfixture/実CI証跡を紐付ける。仕様PRのready/merge前に固定版OpenSpec CLI strictと独立レビュー。依存GOと所有者承認が本番公開条件。
