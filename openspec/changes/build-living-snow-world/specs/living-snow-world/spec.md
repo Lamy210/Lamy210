@@ -3,43 +3,55 @@
 ## ADDED Requirements
 
 ### Requirement: WORLD-01 多角的言語分析
-システム SHALL public/privateを分離し、byte比・採用率・repo均等加重を別指標として計算する。正常空と欠損を区別し、private公開はP0契約に限る。
+システム SHALL public/privateを分離し、byte比・採用率・repo均等加重を定義通り計算する。private採用率・均等加重は秘密側のみ、公開はSEC-05/06契約に従う。
 
-#### Scenario: WORLD-01 多角的言語分析の検証
-- **WHEN** 巨大repo、正常空repo、欠損repoを含むfixtureを集計する
-- **THEN** 定義通りの各指標を得て欠損時は公開しない
+#### Scenario: WORLD-01-01 正常空repoと欠損repoを含むfixture
+- **WHEN** 正常空repoと欠損repoを含むfixture
+- **THEN** 正常空と欠損を区別し、欠損時は新規集計を公開しない
 
-### Requirement: WORLD-02 技術採用と公開入力
-システム SHALL 許可されたmanifestを構造化解析しrepo単位で重複排除する。公開visibility、metadataの長さ・escape・固定URL規則を検証する。
+### Requirement: WORLD-02 技術採用と非信頼入力
+システム SHALL 許可Manifestを構造化解析しrepo単位で重複排除する。公開visibilityと出力のescape、正規URLを検証する。
 
-#### Scenario: WORLD-02 技術採用と公開入力の検証
-- **WHEN** 同一技術が複数manifest/Topicに現れる、公開説明に不正HTML/SVG/shell文字列がある、またはrepoが非公開化する
-- **THEN** 採用数は1、原文/内部パス非公開、任意実行・外部通信なし、該当repoを派生物から除去
+#### Scenario: WORLD-02-01 重複Manifestや悪意ある公開metadataを取得
+- **WHEN** 重複Manifestや悪意ある公開metadataを取得
+- **THEN** 採用数は1、原文/内部パス/任意実行/外部通信なし
 
-### Requirement: WORLD-03 決定論的生成
-システム SHALL 公開許可済み入力、versioned WorldState、固定public seed、UTC bucket、固定比較順/rendererを使用して再現可能な都市を生成する。
+### Requirement: WORLD-03 決定論的状態
+システム SHALL 固定schema/version/seed/UTC bucket/PRNG/比較順とcanonical stateを使い、同じ完全入力から同じ状態・生成物を得る。
 
-#### Scenario: WORLD-03 決定論的生成の検証
-- **WHEN** 同一入力を順序変更し2回生成または全再構築する
-- **THEN** 同一状態・画像digestとなりprivate識別子を含まない
+#### Scenario: WORLD-03-01 同じイベント集合を異なる順序で入力または全再構築
+- **WHEN** 同じイベント集合を異なる順序で入力または全再構築
+- **THEN** 同一canonical state/digestとなる
 
-### Requirement: WORLD-04 成長と撤回
-システム SHALL 公開活動の恒久成長と可逆演出を分離し、公開event ledger、bot除外、重複排除、成長上限、撤回時再計算を行う。
+#### Scenario: WORLD-03-02 WORLD-03 同一入力の検証
+- **WHEN** 同一入力と固定versionで再生成
+- **THEN** byte/digestが同一
 
-#### Scenario: WORLD-04 成長と撤回の検証
-- **WHEN** 公開イベント重複、bot、活動減少、repo非公開化またはprivate集計withdraw/期限切れが生じる
-- **THEN** 重複/botで成長せず、照明のみ減衰し、撤回対象の派生状態を除去する
+### Requirement: WORLD-04 公開成長と撤回
+システム SHALL 認証なしで確認可能な公開イベントだけを成長入力にし、帰属・重複・coverage・上限を管理する。撤回時は派生状態を再計算する。
 
-### Requirement: WORLD-05 READMEとアクセシビリティ
-システム SHALL 安全なSVG、alt、静止fallback、ライト/ダーク用画像、点滅制限を提供し、reduce-motionが保証できなければ静止画像を既定にする。
+#### Scenario: WORLD-04-01 merge/commitの重複やbot、visibility不明が発生
+- **WHEN** merge/commitの重複やbot、visibility不明が発生
+- **THEN** 重複加算せず、撤回対象のledger・派生物を除去し再計算する
 
-#### Scenario: WORLD-05 READMEとアクセシビリティの検証
-- **WHEN** GitHub実表示、アニメ非対応、reduce-motion環境を検証する
-- **THEN** 都市が読め、静止版を利用でき、秘密や外部通信を含まない
+#### Scenario: WORLD-04-02 WORLD-04 収集履歴の不足
+- **WHEN** 履歴の途中欠損を検出
+- **THEN** coverage不明/部分履歴を明示し完全と表示しない
 
-### Requirement: WORLD-06 CIと公開原子性
-システム SHALL P0の署名、高水位、期限、撤回契約を使用し、main/inboxの反映前再照合、検査済み生成物と制御状態の単一fast-forward commitを実施する。
+### Requirement: WORLD-05 READMEと安全なSVG
+システム SHALL 許可要素/属性だけのSVG、テーマ別picture、alt、静止fallbackを提供する。reduce-motionを保証できなければ静止を既定とする。
 
-#### Scenario: WORLD-06 CIと公開原子性の検証
-- **WHEN** main/inbox更新、pending置換、withdraw、生成失敗、同一入力が発生する
-- **THEN** 未検証候補を破棄し最新へ収束、同一内容はcommitせず、撤回はprivate-free fallbackまたは手動停止を優先する
+#### Scenario: WORLD-05-01 GitHub実表示、アニメーション非対応、危険SVGを検査
+- **WHEN** GitHub実表示、アニメーション非対応、危険SVGを検査
+- **THEN** 静止でも閲覧可能、未検査/危険な画像は公開しない
+
+### Requirement: WORLD-06 CIと公開Writer
+システム SHALL SEC-03/04/06/07/09/11/12を唯一の公開制御として用い、公開のみ/ private連携モードでWriterを排他にする。
+
+#### Scenario: WORLD-06-01 旧CIとCoordinatorが競合または外部更新結果不明
+- **WHEN** 旧CIとCoordinatorが競合または外部更新結果不明
+- **THEN** 旧Writerをフェンスし、最新Authority照合まで新規private公開を停止する
+
+#### Scenario: WORLD-06-02 WORLD-06 撤回優先
+- **WHEN** withdrawと通常生成が競合
+- **THEN** SEC-09に従い新規private送信停止、除去確認までACKしない

@@ -1,17 +1,20 @@
 # secure-profile-data-pipeline
 
 ## Why
-公開CIの401と非公開アクセス資格情報、集計の差分推測リスクを是正する。
+既存の公開CIの401・秘密付き経路・撤回競合を是正する。
 
 ## What Changes
-- P0: 認証診断・鮮度、許可リスト、Private Collector隔離、旧Token撤去、署名付き公開envelope、寄与制限、撤回、漏洩検査、writer分離。
-- 後続のprivate由来公開をP0実運用GOまで禁止。公開fixtureでの開発は可。
+- P0-A: 旧経路停止、署名付きenvelope、単一Publication Authority、状態遷移、不変条件、最小public writerとprivate-free fallback。
+- P0-B: Private Collector・許可対象・隔離・実集計審査・release authorization/confirmed。
+- public inboxを廃止、公開Gitに依存しないjournalと非公開handoffへ変更。
+- private由来のv1公開はREADME/SVGに限定。Pages/履歴のprivate配布は別Change。
+- P1-A公開のみはP0-A後に進行可、P1-B private統合はP0-B confirmed後。
 
 ## Capabilities
 ### New Capabilities
-- `profile-data-security`: SEC-01〜10の公開制御・信頼境界。
+- `profile-data-security`: SEC-01〜12、INV-01〜12。
 ### Modified Capabilities
 - なし（既存規範specなし）。
 
 ## Impact
-公開README、既存2 Workflow、旧PR #3、秘密側実行環境。管理者設定・実装・本番承認は別。
+公開README/既存CI、秘密側隔離、所有者管理Authority。仕様承認と実際の資格情報・設定・本番承認を分離。

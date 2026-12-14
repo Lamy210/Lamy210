@@ -1,21 +1,22 @@
 # Tasks: secure-profile-data-pipeline
 
-## 1. 実装・検証（P0）
-- [ ] 1.1 SEC-01 収集範囲と完全性: 未許可、業務、組織、共同開発、fork、archivedまたは欠損が存在する → 対象外を取得せず、許可対象の欠損時は公開しない。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.2 SEC-02 認証とAPI境界: 401/403/404/429、不正redirect、途中欠損、head変更が発生する → 規定の再試行または停止とし部分集計を公開しない。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.3 SEC-03 隔離と最小権限: Publisherがprivate APIへ、Collectorがpublic書込へアクセスする → 権限を拒否し、隔離不能なら手動承認またはNO-GOとする。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.4 SEC-04 公開前のバイト同一性: 機密canaryまたは検査後に改変された候補がある → 公開前に拒否し原文をログに出さない。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.5 SEC-05 寄与制限と推測リスク: 巨大repoが80%を占める、Othersが少数由来、LOOで表示集合または丸め値が5ポイント超変化する → 安全でない指標を抑制し再審査、不能なら非公開。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.6 SEC-06 署名付き公開契約: 古いepoch/sequence、同sequence異digest、署名不正、撤回後の再送または状態欠損が発生する → 拒否し、同sequence同digestのみno-op、欠損時はprivate表示を停止する。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.7 SEC-07 鮮度と撤回: CIが長期停止する、withdraw後にrollbackする、または鍵失効が発生する → 静的表示の限界を明示し手動撤回経路を用い、旧データを復活させない。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.8 SEC-08 旧経路遮断: 旧PR #3、旧手動経路、秘密付き実行または未確認のグラフが残る → private機能をNO-GOとし安全な公開のみの代替表示にする。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.9 SEC-09 Writerと競合: 並行更新、pending置換、main変更、withdrawが競合する → 古い候補を破棄し撤回優先で収束する。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.10 SEC-10 漏洩検査と運用: JSON/SVG/ログ/Artifactにcanaryが混入、または予算を超過する → 安全停止し、公開ログに原文を出力しない。権限・実行・異常系証跡をIDに紐付ける。
-- [ ] 1.11 旧401の原因診断、旧CI停止、旧Token失効/削除を管理者証跡で確認
-- [ ] 1.12 全公開候補・履歴・ログ・Artifact監査、緊急撤回runbookの実演
-- [ ] 1.13 公開辞書/閾値・隔離/署名/転送方式の所有者決裁
+## 1. P0-A Foundation
+- [ ] 1.1 SEC-08: 旧CI/Token停止・失効、旧表示除去、旧Graph確認、過去履歴監査
+- [ ] 1.2 SEC-06: schema/JCS/digest/署名/用途別鍵と合成vector
+- [ ] 1.3 SEC-09/11: Authority journal/checkpoint/状態機械・in-flight/撤回/復旧テスト
+- [ ] 1.4 SEC-03/04/10: 最小public-only writer、private-free fallback、権限・全byte漏洩検査
+- [ ] 1.5 SEC-07/12: 鮮度境界、緊急停止runbook、INV全件、合成fixture実CI、P0-A GO
 
-## 2. 完了ゲート
-- [ ] 2.1 固定版OpenSpec CLI strictと独立レビュー
-- [ ] 2.2 全要件の必須テスト・実CI・公開前検査証跡
-- [ ] 2.3 所有者承認、未解決ブロッカー解消、P0 GO記録
+## 2. P0-B Private readiness / release
+- [ ] 2.1 SEC-01/02: 個人許可ID・App/PAT・API完全性、401診断
+- [ ] 2.2 SEC-03/04: 隔離環境とhandoff、全公開経路negative test、Writer移行/fencing
+- [ ] 2.3 SEC-05/07: LOO/丸め/Others/履歴差分、実集計の秘密側審査・policy承認
+- [ ] 2.4 SEC-06/09/11: 実鍵・owner control・journal/checkpoint復旧、replay/in-flight/withdraw異常系
+- [ ] 2.5 SEC-10: 実予算/監視/5週月・撤回枠・runbook
+- [ ] 2.6 SEC-12: P0-B readiness証跡・所有者release authorization（未承認なら公開なし）
+- [ ] 2.7 初回README/SVGのprivate集計公開とread-back、P0-B release confirmed（Pages/履歴対象外）
+
+## 3. 共通ゲート
+- [ ] 3.1 固定版OpenSpec CLI strictと独立レビュー（仕様merge前）
+- [ ] 3.2 要件/Scenario/INVごとのfixture・実行証跡、漏洩検査
+- [ ] 3.3 所有者承認と未解決ブロッカーを確認。全タスク完了だけでGOとしない

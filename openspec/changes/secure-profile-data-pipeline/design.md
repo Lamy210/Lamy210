@@ -1,36 +1,36 @@
 # Design: secure-profile-data-pipeline
 
 ## Context
-既存公開CIで401が発生。旧経路を停止し、分析と公開を分離する。
+旧公開CIの401・秘密付き経路を解消する。第2回レビューのTOCTOU、rollback、再送、権限の反例を受け、公開inboxを廃止する。
 
 ## Goals / Non-Goals
-- Goal: 認証、鮮度、許可リスト、隔離、公開契約、漏洩防止、CI。
-- Non-goal: 非公開コード・個別repo情報・活動履歴の公開、管理者承認の迂回。
+- Goal: 署名付き公開契約と単一Authority、3状態機械、検証可能な不変条件。
+- Non-goal: 非公開コード・個別情報の公開、即時/完全撤回の保証、管理者承認迂回。
 
 ## Decisions
-### D1 信頼境界（SEC-01/03/04）
-個人所有の明示許可IDのみ。業務/組織/共同開発/fork/archive除外。Collector/Gatewayは秘密側、非公開読取専用、Publisherは別隔離runnerで公開書込専用、Public Rendererは非公開資格情報なし。署名秘密鍵はGatewayのみ。相互資格情報・共有checkout/cache・生データのjob output/artifactは禁止。隔離されたprivate handoffに検査済みenvelopeのみ置く。Publisherは署名・digest・schemaを再検証し同一byteのみ送る。公開ブランチ/PR/Artifactに書いた時点で公開であり後続CIは二次防御。隔離を実証できないなら信頼済みローカル手動転送、不能ならNO-GO。承認済みrefと固定依存のみ実行、一時データ終了時削除、必要API以外の外部通信禁止。
+規範の正本は [profile-data-security spec](specs/profile-data-security/spec.md) SEC-01〜12。矛盾時はspecを優先し、変更は新規レビュー。旧inbox ref方式は採用しない。
 
-### D2 取得契約（SEC-01/02）
-GitHub App installation tokenはGET /installation/repositories、fine-grained PATはGET /user/reposまたは許可ID個別照合。選択repo限定Metadata read、Manifest必要時のみContents read（ファイル単位制限とは仮定しない）。全許可ID・owner・visibility・ページング・重複を確認。APIはHTTPS api.github.com固定、redirect/paginationを検証。401即停止・秘密側で失効/期限/installation/権限診断、公開側で再発行禁止。403/404を空扱いしない。Manifest不存在は固定commit treeで確認できた場合のみ正常。言語API byteは観測値でありcommitとの原子的固定を保証しない。Manifestは固定commit、許可パス・深さ・サイズの構造化解析のみ。取得前後のhead変化は再取得または停止。正常空mapと欠損を区別。429等はRetry-After/resetを尊重。clone、任意本文、コミットメッセージ、private活動ログ取得禁止。
+### D1 実行境界
+初期は所有者管理の手動Coordinatorと独立したprivate Gateway。自動化は別の隔離環境で権限を実証した後。App installation tokenは GET /installation/repositories、fine-grained PATは GET /user/repos または許可ID照合。Metadata read、Manifest必要時Contents read（ファイル単位制限ではない）。API URL固定、tree/commit・正常空・欠損をSEC-02に従う。生データは秘密側で期限管理、実行終了時一時データ削除。Collector/Gateway署名鍵と公開Writer資格情報を別環境へ。handoffは非公開でACL付き、検査済みenvelopeのみ。秘密側署名鍵とowner control鍵を別保管。公開側にprivate read権限を持たせない。
 
-### D3 集計公開条件（SEC-05）
-payloadは固定辞書languageShares（ID、5%刻み整数、正規順）、technologyGroups（承認ID）だけ。未知キー・重複・自由文・URL・repo名/ID/件数・byte・version・活動時刻禁止。提案閾値: N>=5、支持repo>=3、言語生比率>=5%、全体単一repo寄与<=25%、公開カテゴリ単一repo寄与<=50%。超過カテゴリはOthersへ統合して再検査、Others不合格なら言語ベクトル全体非公開。最大剰余法20単位、同率固定辞書順、0単位非表示、表示するベクトルは合計100、非表示は空配列。総byte0は非公開。LOOで各repo除外後の支持・支配・表示集合・丸め値を再評価（最低N判定のみ除外）、集合変化/5ポイント超変化は抑制、技術名の公開可否変化も抑制。過去の取得可能全公開世代（旧README含む）と対象変更を秘密側で審査、判定不能なら公開しない。初回・対象/辞書/公開範囲変更は所有者承認。閾値は秘密側実測・承認が必要、匿名性の保証ではない。均等加重をbyte比と偽らない。
+### D2 Authorityと公開操作
+所有者管理の永続journal（例: 単一ホストSQLite transactionと保護された独立checkpoint、実装方式はPoCで決裁）を正本とする。checkpoint更新・復旧照合をPoCで実証するまでprivate公開不可。公開Gitは投影、失われたjournalを過去の公開commitだけから自動復元しない。単一Writerのロックと耐久in-flight記録、別認証のowner撤回latchを使う。停止/失効で鍵をフェンスし、外部送信不明のまま新Writerを起動しない。通常のGit更新は非forceのfast-forward、親head一致をread-back。別ref CASやActions concurrencyに依存しない。公開object送信を含む外部I/Oの競合は完全に排除できないためSEC-09の照合・補償・ACK。所有者による旧版復元も同じ制御を要求。公開時刻・欠落・過去公開履歴からの推測は残る。
 
-### D4 公開プロトコル（SEC-04/06/09）
-署名対象v1: schemaVersion、epoch、sequence、kind(snapshot/withdraw)、collectionWeek(UTC週開始、withdrawはnull)、payload(withdrawはnull)、keyId(固定辞書)。JCS等の固定canonical実装と署名test vectorを実装前に確定。SHA-256 digestは64桁hex、Ed25519署名は固定長hex、envelope<=16KiB、未知キー・重複JSONキー・自由文字列禁止。署名済み全byteを秘密側で再検査しPublisherが再照合。独自暗号禁止。署名は真正性のみ、匿名性は保証しない。epoch/sequenceは公開制御用でrepo数/活動量と無関係。
-mainの保護された状態にaccepted epoch/sequence/digest/kind/keyIdを永続化。承認済みepochのみ、同epoch大sequenceのみ進行、飛び番可、同seq同digestはno-op、異digest/過去世代拒否。withdrawは新sequence/null payload、以後同epoch snapshot禁止。再公開は所有者承認済み新epoch、鍵失効時は緊急停止・世代更新。制御状態欠損は信頼済み高水位を復旧するまで停止、rollbackで戻さない。
-転送先は専用public inbox refの固定ファイル（公開物）。Publisherはpublic repo限定・workflow書込なし、mainへの更新をrulesetで拒否できることを検証。Contents writeのパス単位制限を仮定しない。inbox全差分allowlist、権限negative test。自動化が実証できなければ所有者による検査済みenvelopeの手動転送。Public writerはtrusted mainからinboxをdataとして読む（checkout/実行禁止）。main制御状態と生成物を単一fast-forward commit、main head/inbox digest再照合、競合時再生成。concurrencyは補助、定期/手動reconciliationで収束、push暗黙発火に依存しない。通常固定週次公開、withdraw/期限/鍵失効は例外優先。公開commit時刻・欠落・履歴の推測リスクを承認時に説明。
+### D3 公開データと署名
+SEC-05/06/07を正とする。RFC 8785 JCS、RFC 8032 pure Ed25519、SHA-256の既存実装、合成vector固定。owner trust configで対象/用途/epoch/policy/鍵を管理。集計はbyte比のみ、技術IDはManifest証拠必須、採用率等は内部のみ。閾値は安全側の初期規範であり実データの評価後変更するなら新policyと所有者承認。許可対象・policy変更や審査不適合は単なるAPI障害と異なり既存版も停止。公開回数制限はjournalで永続化。
 
-### D5 移行と鮮度（SEC-07/08）
-最初に旧秘密付きWorkflow停止、queued/in-progress取消、repository/environment/アクセス可能なorg secret確認、旧Token失効/削除。旧script/手動起動/旧ref/PR #3復活を防止。古いprivate表示を現行READMEから除去、marker互換保持。旧3D ActionのGraphQL出力に匿名private contributionが混じるか検証、不明なら現行表示から除去。過去履歴監査は別途、無断rewrite禁止。
-collectionWeekは完全収集したUTC週開始日、未来/不正拒否、遅延/再送/再生成で変更不可。DISABLED/ACTIVE/STALE/EXPIRED/WITHDRAWNを管理。週ラベル常時表示、14日以上警告、28日以上で次回正常処理時にprivate payload/地区/表示を現行公開物から除去。失敗時保持は有効・未撤回安全版のみ。README/SVGはCI停止中自動消去不可、Pages表示抑制も配布byte削除ではない。独立手動runbookで現行main/Pages/assetを除去、必要時Pages停止。rollbackでも最新tombstone/期限/visibility評価。第三者コピー・Git履歴・CDN完全削除不可、厳密期限ならprivate由来静的配布禁止。
-
-### D6 運用・漏洩検査（SEC-10）
-秘密側ログは固定コードのみ、外部応答・原文・パス・識別子・秘密・自由stack trace禁止。公開前全候補allowlist、構造/サイズ/secret scan、実denylistは秘密側のみ、公開側合成canary。SVG全要素/属性/コメント/metadata/不可視/外部参照/埋込検査。検査不能はfail closed。Action full SHA、lockfile、固定runtime、actionlint/zizmor、PRはfixture/read-only/秘密なし、外部入力shell展開禁止。API timeout30秒、retry最大3回（401除く）、待機120秒/回超なら停止、private job deadline15分、月75分目標（週次4回＋月次1回、超過月/再実行は予算確認）、public job10分目標。RPO public24h/private週次、RTO24h目標、緊急撤回は認知後即時開始。失敗/期限/未実行を所有者へ通知。費用・quotaは実測承認。
+### D4 フェーズ
+P0-Aで旧Token失効/旧CI停止/旧表示除去、public-only fallbackと最小validator/Authority/Writer、合成データの実CI・漏洩/撤回テストを完了。P0-Bは非公開環境の実権限・実集計・署名鍵と復旧・所有者release authorizationの順。P0-B readinessの検証に実データの公開を要求しない。P1-A公開のみはP0-A後、private統合P1-BはP0-B confirmedとP1-A後。公開のみモードの自動CIからprivate連携モードへはWriterを切替・旧資格情報を失効させる。初期private由来の公開surfaceはREADME/SVGのみ、Pages/履歴には配布しない（別Changeが必要）。
 
 ## Risks / Trade-offs
-閾値、鍵保管、権限設定、実行環境と予算は所有者承認が必要。公開履歴から推測され得る。静的公開は厳密な撤回期限を保証できない。
+GitHub権限/Ruleset/ネットワークの実効性、署名鍵・所有者端末・Gateway侵害、公開履歴の差分推測、外部サービス停止は残存リスク。運用負荷低減よりfail-closedを優先。静的公開は絶対的な期限保証・完全削除ができない。
 
 ## Verification / Rollout
-全Requirement IDに合成fixture・異常系・実CI証跡を紐付ける。旧資格情報撤去、隔離権限、実CI、公開物、漏洩検査を確認するまでP0 NO-GO。仕様PRのready/merge前に固定版OpenSpec CLI strictと独立レビュー。
+SEC-01〜12の個別ScenarioとINV-01〜12の対応テスト、CLI strict、独立レビュー、実権限negative test、障害注入・手動復旧。仕様PRの検証と実運用GOを区別する。
+
+## References
+- https://www.rfc-editor.org/rfc/rfc8785
+- https://www.rfc-editor.org/rfc/rfc8032
+- https://docs.github.com/en/rest/git/refs
+- https://docs.github.com/en/actions/concepts/workflows-and-actions/concurrency
+- https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
